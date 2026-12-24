@@ -65,7 +65,7 @@ function sorted(a){return a.sort((x,y)=>(x.done-y.done)||((x.date||'9')>(y.date|
 S.mocks=S.mocks||{};S.goals=S.goals||{};S.ladder=S.ladder||{};
 const STL=['не начато','изучаю','получается','щёлкаю как орешки'],STC=['#efe6d8','#f0e2cf','#d4c6f0','#b9a7e0'];
 function subTabs(v,key){const k=v==='ege'?kind(key):'';const t=[['tasks','Задания'],...(v==='ege'?[['mocks','Пробники']]:[]),...(k?[['ladder','Лесенка']]:[]),...(k==='inf'?[['kmp','КомпЕГЭ']]:[]),['notes','Конспекты']];return `<div class=tabs>${t.map(x=>`<button class="${tab===x[0]?'on':''}" onclick="tab='${x[0]}';render()">${x[1]}</button>`).join('')}</div>`}
-function body(v,key){const k=v==='ege'?kind(key):'';if(tab==='tasks')return addForm(key)+`<div class=card>${sorted(allT().filter(t=>t.area===key)).map(taskHtml).join('')||'Пока нет заданий'}</div>`;
+function body(v,key){const k=v==='ege'?kind(key):'';if(tab==='tasks')return addForm(key)+`<div class=card>${sorted(allT().filter(t=>t.area===key&&!t.done)).map(taskHtml).join('')||'Пока нет заданий'}</div>`;
 if(tab==='mocks'&&v==='ege')return mocksHtml(key);if(tab==='ladder'&&k)return ladderHtml(key);if(tab==='kmp'&&k==='inf')return kmpHtml();
 return `<div class=card><textarea oninput="S.notes['${esc(key)}']=this.value;save()" placeholder="Конспекты, формулы, ошибки…">${esc(S.notes[key]||'')}</textarea></div>`}
 function am(key){const d=document.getElementById('md').value,s=document.getElementById('ms').value,n=document.getElementById('mn').value.trim();if(!d||s==='')return;(S.mocks[key]=S.mocks[key]||[]).push({id:id(),date:d,score:+s,note:n});save();render()}
@@ -153,9 +153,9 @@ const rest=sorted(allT().filter(t=>!t.done&&!onT(t)));
 m.innerHTML=`<h2>Сегодня</h2><div class=sub>${D.toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'})}</div><div class=row style="margin-bottom:16px"><button class=btn onclick="pick=!pick;render()">${pick?'Закрыть список':'＋ Выбрать дело на сегодня'}</button></div>
 ${pick?`<div class=card><b>Все дела — нажми, чтобы взять на сегодня</b>${rest.map(t=>`<div class=task><span class=t>${esc(t.text)}</span>${areaName(t.area)?`<span class=tag>${esc(areaName(t.area))}</span>`:''}${t.date?`<span class=tag>${t.date.slice(8)}.${t.date.slice(5,7)}</span>`:''}<button class=btn onclick="pk('${t.id}')">На сегодня</button></div>`).join('')||'<div style="padding-top:8px">Все дела уже на сегодня или выполнены 🌿</div>'}</div>`:''}
 <div class=card>${l.map(taskHtml).join('')||'Пока пусто — можно выдохнуть 🌿'}</div>${ev.length?`<div class=card><b>События:</b> ${ev.map(e=>esc(e.text)).join(', ')}</div>`:''}`}
-else if(view==='all'){const F=[['all','Все'],['general','Общее'],['personal','Личное'],['lyc','Лицей'],['ege','ЕГЭ']],l=sorted(allT().filter(t=>fcat==='all'||t.area===fcat||t.area.startsWith(fcat+':')));
-m.innerHTML=`<h2>Все дела</h2><div class=sub>Выбери категорию, и дело само попадёт в нужный раздел</div>${addForm('general',true,'',true)}<div class=tabs>${F.map(f=>`<button class="${fcat===f[0]?'on':''}" onclick="fcat='${f[0]}';render()">${f[1]}</button>`).join('')}</div><div class=card>${l.map(taskHtml).join('')||'Пусто'}</div>`}
-else if(view==='personal'){const l=sorted(allT().filter(t=>t.area==='personal'));
+else if(view==='all'){const F=[['all','Все'],['general','Общее'],['personal','Личное'],['lyc','Лицей'],['ege','ЕГЭ'],['archive','🗄 Архив']],l=sorted(allT().filter(t=>fcat==='archive'?t.done:(!t.done&&(fcat==='all'||t.area===fcat||t.area.startsWith(fcat+':')))));
+m.innerHTML=`<h2>Все дела</h2><div class=sub>Выбери категорию, и дело само попадёт в нужный раздел. Выполненные уезжают в «Архив» 🗄</div>${addForm('general',true,'',true)}<div class=tabs>${F.map(f=>`<button class="${fcat===f[0]?'on':''}" onclick="fcat='${f[0]}';render()">${f[1]}</button>`).join('')}</div><div class=card>${l.map(taskHtml).join('')||(fcat==='archive'?'Архив пока пуст 🌿':'Пусто')}</div>`}
+else if(view==='personal'){const l=sorted(allT().filter(t=>t.area==='personal'&&!t.done));
 m.innerHTML=`<h2>Личное</h2><div class=sub>Только твоё, без учёбы 🌿</div>${addForm('personal')}<div class=card>${l.map(taskHtml).join('')||'Пока пусто'}</div>`}
 else if(view==='lyc'||view==='ege'){const L=S.subj[view],title=view==='lyc'?'Лицей':'Подготовка к ЕГЭ';
 if(!sec[view])sec[view]=L[0];const s=sec[view],key=view+':'+s;
