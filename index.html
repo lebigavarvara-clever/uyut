@@ -148,7 +148,7 @@ let b=`<button class="${view==p[0]&&p[0]!=='ege'?'on':''}" onclick="go('${p[0]}'
 if(p[0]==='ege')b+=S.subj.ege.map((n,i)=>`<button class="sb ${view==='ege'&&sec.ege===n?'on':''}" onclick="view='ege';sec.ege=S.subj.ege[${i}];tab='tasks';render()">${esc(n)}</button>`).join('')+'<button class="sb add" onclick="as(\'ege\')">＋ предмет</button>';
 return b}).join('');
 const m=document.getElementById('main');
-if(view==='today'){const l=sorted(allT().filter(onT));const ev=S.events.filter(e=>e.date===TODAY);
+if(view==='today'){const l=sorted(allT().filter(t=>onT(t)&&(!t.done||t.date>=TODAY)));const ev=S.events.filter(e=>e.date===TODAY);
 const rest=sorted(allT().filter(t=>!t.done&&!onT(t)));
 m.innerHTML=`<h2>Сегодня</h2><div class=sub>${D.toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'})}</div><div class=row style="margin-bottom:16px"><button class=btn onclick="pick=!pick;render()">${pick?'Закрыть список':'＋ Выбрать дело на сегодня'}</button></div>
 ${pick?`<div class=card><b>Все дела — нажми, чтобы взять на сегодня</b>${rest.map(t=>`<div class=task><span class=t>${esc(t.text)}</span>${areaName(t.area)?`<span class=tag>${esc(areaName(t.area))}</span>`:''}${t.date?`<span class=tag>${t.date.slice(8)}.${t.date.slice(5,7)}</span>`:''}<button class=btn onclick="pk('${t.id}')">На сегодня</button></div>`).join('')||'<div style="padding-top:8px">Все дела уже на сегодня или выполнены 🌿</div>'}</div>`:''}
@@ -171,5 +171,8 @@ else{m.innerHTML=`<h2>Заметки</h2><div class=sub>Всё, что не во
 function as(v){const n=prompt('Название предмета?');if(n){S.subj[v].push(n);sec[v]=n;save();render()}}
 function rs(v){if(confirm('Убрать предмет из списка?')){S.subj[v]=S.subj[v].filter(n=>n!==sec[v]);sec[v]=null;save();render()}}
 function ae(d){const n=prompt('Событие на '+d+':');if(n){S.events.push({id:id(),text:n,date:d});save();render()}}
+const SEED=[['доделать подарок Ване','personal','2026-12-20','2026-12-27',0],['доделать дз по доп русскому','ege:Русский','','2026-12-20',1],['решить вариант егэ по математике','ege:Профмат','','2026-12-20',1],['решить геометрию в прошлом пробнике по математике','ege:Профмат','','2026-12-20',1],['кпв и ктв олмат','general','','2026-12-10',1],['монополия и ск олмат','general','','2026-12-10',1],['спрос олмат','general','','2026-12-10',1],['Дз по алгебре','lyc:Алгебра','','2026-12-09',1],['Разобрать егкр по русскому','lyc:Русский','2026-12-09','2027-01-10',0],['Подготовка к муниципу по экономике','lyc:Экономика','2026-12-09','2026-12-10',1],['Разбор дидактики по геометрии','lyc:Геометрия','2026-12-09','2026-12-16',1],['Обществознание курсы','general','2026-12-09','2026-12-19',1],['Экономическая мысль курсы','general','2026-12-09','2026-12-19',1],['Теория познания курсы','general','2026-12-09','2026-12-19',1],['История курсы','general','2026-12-09','2026-12-19',1],['География курсы','general','2026-12-10','2026-12-15',1],['Досмотреть вебы по комбинаторике по информатике','ege:Информатика','2026-12-09','2026-12-13',0],['Сделать пробник по русскому','ege:Русский','2026-12-13','2026-12-20',1]];
+function seedNotion(){if(S.seed1)return;const have=new Set(S.tasks.map(t=>t.text.trim()));SEED.forEach(x=>{if(!have.has(x[0]))S.tasks.push({id:id(),text:x[0],area:x[1],from:x[2],date:x[3],done:!!x[4]})});S.seed1=1;save()}
+seedNotion();
 render();
 </script></body></html>
