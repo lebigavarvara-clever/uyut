@@ -37,35 +37,36 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--lav)}
 const D=new Date(),iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const TODAY=iso(D);
 let S=JSON.parse(localStorage.getItem('uyut')||'null')||{tasks:[],events:[],subj:{lyc:['Алгебра','Геометрия','Русский','Английский','Экономика','Информатика'],ege:['Профмат','Русский','Информатика']},v:2,notes:{}};
-let pick=false,view='today',sec={lyc:null,ege:null},tab='tasks',cm=new Date(D.getFullYear(),D.getMonth(),1);
+let fcat='all',pick=false,view='today',sec={lyc:null,ege:null},tab='tasks',cm=new Date(D.getFullYear(),D.getMonth(),1);
 if(S.v!==2){S.subj={lyc:['Алгебра','Геометрия','Русский','Английский','Экономика','Информатика'],ege:['Профмат','Русский','Информатика']};S.v=2;S.tasks.forEach(t=>{if(/^(lyc|ege):/.test(t.area))t.area='general'});localStorage.setItem('uyut',JSON.stringify(S))}
 const save=()=>localStorage.setItem('uyut',JSON.stringify(S));
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const id=()=>Date.now()+Math.random();
-const pages=[['today','🌷 Сегодня'],['all','📋 Все дела'],['lyc','🎓 Лицей'],['ege','📚 ЕГЭ'],['cal','🗓 Календарь'],['notes','✏️ Заметки']];
-function areaName(a){return a==='general'?'':a.startsWith('lyc:')?'Лицей · '+a.slice(4):'ЕГЭ · '+a.slice(4)}
+const pages=[['today','🌷 Сегодня'],['all','📋 Все дела'],['lyc','🎓 Лицей'],['ege','📚 ЕГЭ'],['cal','🗓 Календарь'],['personal','💗 Личное'],['notes','✏️ Заметки']];
+function areaName(a){return a==='general'?'':a==='personal'?'Личное':a.startsWith('lyc:')?'Лицей · '+a.slice(4):'ЕГЭ · '+a.slice(4)}
 function taskHtml(t){const late=t.date&&t.date<TODAY&&!t.done;
-return `<div class="task ${t.done?'done':''}"><input type=checkbox ${t.done?'checked':''} onchange="tg(${t.id})"><span class=t contenteditable=true onblur="et(${t.id},this.innerText)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}">${esc(t.text)}</span>${areaName(t.area)?`<span class=tag>${esc(areaName(t.area))}</span>`:''}<label class=lb>с <input type=date value="${t.from||''}" class=dt onchange="ef(${t.id},this.value)"></label><label class=lb>до <input type=date value="${t.date||''}" class="dt ${late?'late':''}" onchange="ed(${t.id},this.value)"></label><button class=x onclick="dl(${t.id})">×</button></div>`}
-function addForm(area,withDate=true,defDate=''){return `<div class="card row"><input type=text id=nt placeholder="Новое дело…" onkeydown="if(event.key==='Enter')ad('${area}')">${withDate?`<label class=lb>с <input type=date id=nf></label><label class=lb>до (дедлайн) <input type=date id=nd value="${defDate}"></label>`:''}<button class=btn onclick="ad('${area}')">Добавить</button></div>`}
+return `<div class="task ${t.done?'done':''}"><input type=checkbox ${t.done?'checked':''} onchange="tg('${t.id}')"><span class=t contenteditable=${t.virtual?'false':'true'} onblur="et('${t.id}',this.innerText)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}">${esc(t.text)}</span>${areaName(t.area)?`<span class=tag>${esc(areaName(t.area))}</span>`:''}<label class=lb>с <input type=date value="${t.from||''}" class=dt onchange="ef('${t.id}',this.value)"></label><label class=lb>до <input type=date value="${t.date||''}" class="dt ${late?'late':''}" onchange="ed('${t.id}',this.value)"></label><button class=x onclick="dl('${t.id}')">×</button></div>`}
+function catSel(){const o=(g,pre,arr)=>`<optgroup label="${g}">${arr.map(n=>`<option value="${pre}:${esc(n)}">${esc(n)}</option>`).join('')}</optgroup>`;return `<select id=ncat class=dt style="padding:10px"><option value=general>Общее</option><option value=personal>Личное</option>${o('Лицей','lyc',S.subj.lyc)}${o('ЕГЭ','ege',S.subj.ege)}</select>`}
+function addForm(area,withDate=true,defDate='',cat=false){return `<div class="card row"><input type=text id=nt placeholder="Новое дело…" onkeydown="if(event.key==='Enter')ad('${area}')">${cat?catSel():''}${withDate?`<label class=lb>с <input type=date id=nf></label><label class=lb>до (дедлайн) <input type=date id=nd value="${defDate}"></label>`:''}<button class=btn onclick="ad('${area}')">Добавить</button></div>`}
 function go(v){view=v;tab='tasks';pick=false;if(v==='ege')sec.ege=sec.ege||S.subj.ege[0];render()}
-function pk(i){const t=S.tasks.find(t=>t.id==i);t.from=TODAY;if(!t.date)t.date=TODAY;save();render()}
-function et(i,v){v=v.trim();const t=S.tasks.find(t=>t.id==i);if(v&&t.text!==v){t.text=v;save()}render()}
-function ef(i,v){S.tasks.find(t=>t.id==i).from=v;save();render()}
+function pk(i){const v=vref(i);if(v){v.o.from=TODAY;if(!v.o[v.dk])v.o[v.dk]=TODAY;save();render();return}const t=S.tasks.find(t=>t.id==i);t.from=TODAY;if(!t.date)t.date=TODAY;save();render()}
+function et(i,v){if(vref(i)){render();return}v=v.trim();const t=S.tasks.find(t=>t.id==i);if(v&&t.text!==v){t.text=v;save()}render()}
+function ef(i,v){const r=vref(i);if(r){r.o.from=v;save();render();return}S.tasks.find(t=>t.id==i).from=v;save();render()}
 function onT(t){return (t.date&&t.date<=TODAY)||(t.from&&t.from<=TODAY&&(!t.date||t.date>=TODAY))}
-function ed(i,v){S.tasks.find(t=>t.id==i).date=v;save();render()}
+function ed(i,v){const r=vref(i);if(r){r.o[r.dk]=v;save();render();return}S.tasks.find(t=>t.id==i).date=v;save();render()}
 function ee(i,e){e.stopPropagation();const x=S.events.find(x=>x.id==i);const n=prompt('Изменить событие (оставь пустым, чтобы удалить):',x.text);if(n===null)return;if(n.trim())x.text=n.trim();else S.events=S.events.filter(x=>x.id!=i);save();render()}
-function rn(v){const o=sec[v];let n=prompt('Новое название предмета:',o);if(!n||!n.trim())return;n=n.trim();if(n===o)return;const L=S.subj[v];L[L.indexOf(o)]=n;S.tasks.forEach(t=>{if(t.area===v+':'+o)t.area=v+':'+n});if(S.notes[v+':'+o]!==undefined){S.notes[v+':'+n]=S.notes[v+':'+o];delete S.notes[v+':'+o]}sec[v]=n;save();render()}
-function tg(i){const t=S.tasks.find(t=>t.id==i);t.done=!t.done;save();render()}
-function dl(i){S.tasks=S.tasks.filter(t=>t.id!=i);save();render()}
-function ad(area){const v=document.getElementById('nt').value.trim();if(!v)return;const d=document.getElementById('nd'),f=document.getElementById('nf');
+function rn(v){const o=sec[v];let n=prompt('Новое название предмета:',o);if(!n||!n.trim())return;n=n.trim();if(n===o)return;const L=S.subj[v];L[L.indexOf(o)]=n;S.tasks.forEach(t=>{if(t.area===v+':'+o)t.area=v+':'+n});if(S.notes[v+':'+o]!==undefined){S.notes[v+':'+n]=S.notes[v+':'+o];delete S.notes[v+':'+o]}if(v==='ege'){const ok=v+':'+o,nk=v+':'+n;['lad2','mocks','goals'].forEach(f=>{if(S[f]&&S[f][ok]!==undefined){S[f][nk]=S[f][ok];delete S[f][ok]}})}sec[v]=n;save();render()}
+function tg(i){const r=vref(i);if(r){if(r.L){const mx=LV[kind(r.key)].col.length-1;r.o.st=r.o.st===mx?0:mx}else kall(r.o);save();render();return}const t=S.tasks.find(t=>t.id==i);t.done=!t.done;save();render()}
+function dl(i){const r=vref(i);if(r){r.o[r.dk]='';r.o.from='';save();render();return}S.tasks=S.tasks.filter(t=>t.id!=i);save();render()}
+function ad(area){const v=document.getElementById('nt').value.trim();if(!v)return;const c=document.getElementById('ncat');if(c&&c.value)area=c.value;const d=document.getElementById('nd'),f=document.getElementById('nf');
 S.tasks.push({id:id(),text:v,from:f?f.value:'',date:d?d.value:'',area,done:false});save();render()}
 function sorted(a){return a.sort((x,y)=>(x.done-y.done)||((x.date||'9')>(y.date||'9')?1:-1))}
 
 S.mocks=S.mocks||{};S.goals=S.goals||{};S.ladder=S.ladder||{};
 const STL=['не начато','изучаю','получается','щёлкаю как орешки'],STC=['#efe6d8','#f0e2cf','#d4c6f0','#b9a7e0'];
-function subTabs(v){const t=[['tasks','Задания'],...(v==='ege'?[['mocks','Пробники'],['ladder','Лесенка']]:[]),['notes','Конспекты']];return `<div class=tabs>${t.map(x=>`<button class="${tab===x[0]?'on':''}" onclick="tab='${x[0]}';render()">${x[1]}</button>`).join('')}</div>`}
-function body(v,key){if(tab==='tasks')return addForm(key)+`<div class=card>${sorted(S.tasks.filter(t=>t.area===key)).map(taskHtml).join('')||'Пока нет заданий'}</div>`;
-if(tab==='mocks'&&v==='ege')return mocksHtml(key);if(tab==='ladder'&&v==='ege')return ladderHtml(key);
+function subTabs(v,key){const k=v==='ege'?kind(key):'';const t=[['tasks','Задания'],...(v==='ege'?[['mocks','Пробники']]:[]),...(k?[['ladder','Лесенка']]:[]),...(k==='inf'?[['kmp','КомпЕГЭ']]:[]),['notes','Конспекты']];return `<div class=tabs>${t.map(x=>`<button class="${tab===x[0]?'on':''}" onclick="tab='${x[0]}';render()">${x[1]}</button>`).join('')}</div>`}
+function body(v,key){const k=v==='ege'?kind(key):'';if(tab==='tasks')return addForm(key)+`<div class=card>${sorted(allT().filter(t=>t.area===key)).map(taskHtml).join('')||'Пока нет заданий'}</div>`;
+if(tab==='mocks'&&v==='ege')return mocksHtml(key);if(tab==='ladder'&&k)return ladderHtml(key);if(tab==='kmp'&&k==='inf')return kmpHtml();
 return `<div class=card><textarea oninput="S.notes['${esc(key)}']=this.value;save()" placeholder="Конспекты, формулы, ошибки…">${esc(S.notes[key]||'')}</textarea></div>`}
 function am(key){const d=document.getElementById('md').value,s=document.getElementById('ms').value,n=document.getElementById('mn').value.trim();if(!d||s==='')return;(S.mocks[key]=S.mocks[key]||[]).push({id:id(),date:d,score:+s,note:n});save();render()}
 function em(key,i,f,v){const m=S.mocks[key].find(m=>m.id==i);m[f]=f==='score'?+v:v;save();render()}
@@ -81,37 +82,90 @@ const last=list.length?list[list.length-1].score:null,best=list.length?Math.max(
 return `<div class="card row"><label class=lb>дата <input type=date id=md value="${TODAY}"></label><label class=lb>балл <input type=number id=ms min=0 max=100 style="width:90px"></label><input type=text id=mn placeholder="Комментарий (необязательно)"><button class=btn onclick="am('${esc(key)}')">Добавить пробник</button></div>
 <div class="card"><div class=row style="align-items:center;margin-bottom:10px"><label class=lb>моя цель <input type=number min=0 max=100 style="width:90px" value="${goal}" onchange="sg('${esc(key)}',this.value)"></label>${last!==null?`<span class=tag>последний: ${last}</span><span class=tag>лучший: ${best}</span>${diff!==null?`<span class=tag>${diff>=0?'↑ +':'↓ '}${diff}</span>`:''}`:''}</div>${chart(list,goal)||'Пока нет пробников — добавь первый 🌿'}</div>
 ${list.length?`<div class=card>${[...list].reverse().map(m=>`<div class=task><input type=date class=dt value="${m.date}" onchange="em('${esc(key)}',${m.id},'date',this.value)"><input type=number class=dt min=0 max=100 style="width:80px" value="${m.score}" onchange="em('${esc(key)}',${m.id},'score',this.value)"><input type=text class=dt style="flex:1" value="${esc(m.note||'')}" placeholder="комментарий" onchange="em('${esc(key)}',${m.id},'note',this.value)"><button class=x onclick="dm('${esc(key)}',${m.id})">×</button></div>`).join('')}</div>`:''}`}
-function getL(key){if(!S.ladder[key]){const s=key.slice(4).toLowerCase(),n=/русск|информ/.test(s)?27:/проф|мат/.test(s)?19:20;S.ladder[key]=Array.from({length:n},(_,i)=>({n:String(i+1),st:0}));save()}return S.ladder[key]}
-function cs(key,i){const l=getL(key);l[i].st=(l[i].st+1)%4;save();render()}
-function als(key){const n=prompt('Название ступени (номер задания или тема):');if(n&&n.trim()){getL(key).push({n:n.trim(),st:0});save();render()}}
-function rls(key){if(getL(key).length&&confirm('Убрать последнюю ступень?')){getL(key).pop();save();render()}}
-function ladderHtml(key){const l=getL(key),tot=l.reduce((a,s)=>a+s.st,0),pc=l.length?Math.round(tot/(3*l.length)*100):0;
-return `<div class=card><div class=row style="align-items:center;margin-bottom:12px"><b>Лесенка ${pc}%</b><span class=sub style="margin:0">нажимай на ступеньку, чтобы повысить уровень</span></div>
-<div class=row style="margin-bottom:14px">${STL.map((s,i)=>`<span class=tag style="background:${STC[i]}">${s}</span>`).join('')}</div>
-<div style="display:flex;align-items:flex-end;gap:5px;overflow-x:auto;padding-bottom:6px">${l.map((s,i)=>`<div onclick="cs('${esc(key)}',${i})" title="${STL[s.st]}" style="cursor:pointer;min-width:46px;height:${50+Math.min(i,40)*7}px;background:${STC[s.st]};border-radius:12px 12px 4px 4px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:6px 2px;font-weight:700;color:${s.st===3?'#fff':'#4a3b33'}"><span>${s.st===3?'⭐':''}</span><span>${esc(s.n)}</span></div>`).join('')}</div></div>
-<div class=row><button class=x onclick="als('${esc(key)}')">＋ ступенька</button><button class=x onclick="rls('${esc(key)}')">− убрать последнюю</button></div>`}
+S.lad2=S.lad2||{};
+const SEL={};
+const PROF_DAYS=['№1, №2, №3 по 10 шт','№4, №5, №6 по 10 шт','№7, №8, №9 по 10 шт','№10, №11, №12 по 10 шт','3 слабых номера на выбор по 10 шт','№1, №2, №3 по 10 шт, на время','№4, №5, №6 по 10 шт, на время','№7, №8, №9 по 10 шт, на время','№10, №11, №12 по 10 шт, на время','Разбор ошибок + 10 задач из слабых номеров','Вариант целиком (1 часть), на время','Вариант целиком + разбор ошибок','Слабые номера по 10 шт','Вариант целиком','Отдых и повторение формул'];
+const INF_T=[['Анализ информационных моделей',1],['Таблицы истинности',1],['Базы данных',1],['Кодирование, условие Фано',1],['Системы счисления в алгоритмах',1],['Исполнитель Черепаха',1],['Кодирование графики и звука',1],['Комбинаторика',1],['Электронные таблицы',1],['Текстовый редактор, поиск в тексте',1],['Объём информации, кодирование',1],['Исполнитель Редактор',1],['IP-адреса и маски',1],['Системы счисления',1],['Логические выражения',1],['Рекурсивные функции',1],['Обработка последовательности (файл)',1],['Робот-сборщик, динамика в таблице',1],['Теория игр (19)',1],['Теория игр (20)',1],['Теория игр (21)',1],['Параллельные процессы',1],['Динамика, программы исполнителя',1],['Обработка строк (файл)',1],['Маски и делители',1],['Обработка данных, сортировка',2],['Эффективные алгоритмы на больших данных',2]];
+const LV={prof:{names:['не начато','в процессе','готово'],col:['#efe6d8','#d4c6f0','#b9a7e0']},inf:{names:STL,col:STC}};
+function kind(key){const s=key.slice(4).toLowerCase();return /информ/.test(s)?'inf':/проф|мат/.test(s)?'prof':''}
+function getLad(key){if(!S.lad2[key]){const k=kind(key);const e={st:0,date:'',ok:'',err:'',note:''};S.lad2[key]=k==='prof'?PROF_DAYS.map((t,i)=>({n:String(i+1),t,...e})):INF_T.map((x,i)=>({n:String(i+1),t:x[0],pts:x[1],...e}));save()}return S.lad2[key]}
+function recAtt(s){const a=s.att||[];s.st=a.length?(a.some(x=>x.err===0&&x.ok>0)?2:1):0}
+function aat(key,i){const g=id=>document.getElementById(id).value,ok=+g('ad_ok')||0,er=+g('ad_er')||0;if(!ok&&!er)return;const s=getLad(key)[i];(s.att=s.att||[]).push({d:g('ad_d'),ok,err:er});recAtt(s);save();render()}
+function dat(key,i,j){const s=getLad(key)[i];s.att.splice(j,1);recAtt(s);save();render()}
+function attHtml(q,i,s){const a=s.att||[],perfect=a.some(x=>x.err===0&&x.ok>0);return `<div class=card style="background:#fff;box-shadow:none;margin:0 0 10px"><div class=row style="align-items:center"><b>Попытки</b><span class=tag>${a.length}</span>${perfect?'<span class=tag style="background:#b9a7e0;color:#fff">день идеально решён ⭐</span>':'<span class=tag>решай, пока не будет без ошибок</span>'}</div>${a.map((x,j)=>`<div class=task><span class=t>Попытка ${j+1}${x.d?' · '+x.d.slice(8)+'.'+x.d.slice(5,7):''}</span><span class=tag>верно ${x.ok}</span><span class=tag style="${x.err?'':'background:#d6efd6'}">ошибок ${x.err}</span><button class=x onclick="dat('${q}',${i},${j})">×</button></div>`).join('')}<div class=row style="margin-top:8px"><label class=lb>дата <input type=date id=ad_d value="${TODAY}"></label><label class=lb>верно <input type=number id=ad_ok min=0 style="width:80px"></label><label class=lb>ошибок <input type=number id=ad_er min=0 style="width:80px"></label><button class=btn onclick="aat('${q}',${i})">＋ попытка</button></div></div>`}
+function sl(key,i){const l=getLad(key),mx=LV[kind(key)].col.length-1;if(SEL[key]===i){l[i].st=(l[i].st+1)%(mx+1);save()}else SEL[key]=i;render()}
+function ss(key,i,j){getLad(key)[i].st=j;save();render()}
+function sf(key,i,f,v){getLad(key)[i][f]=v;save();render()}
+function sn(key,i,v){getLad(key)[i].note=v;save()}
+function als(key){const n=prompt('Название ступеньки:');if(n&&n.trim()){const l=getLad(key);l.push({n:n.trim(),t:'',st:0,date:'',ok:'',err:'',note:''});SEL[key]=l.length-1;save();render()}}
+function rls(key){const l=getLad(key);if(l.length&&confirm('Убрать последнюю ступеньку?')){l.pop();save();render()}}
+function ladderHtml(key){const k=kind(key),l=getLad(key),L=LV[k],mx=L.col.length-1,tot=l.reduce((a,s)=>a+s.st,0),pc=l.length?Math.round(tot/(mx*l.length)*100):0;
+let si=SEL[key];if(si===undefined||si>=l.length){si=Math.max(0,l.findIndex(s=>s.st<mx));SEL[key]=si}
+const s=l[si],q=esc(key);
+return `<div class=card><div class=row style="align-items:center;margin-bottom:12px"><b>${k==='prof'?'Лесенка · первая часть, 15 дней':'Лесенка по структуре ЕГЭ · 27 заданий'} · ${pc}%</b></div>
+<div class=sub style="margin-bottom:10px">нажми на ступеньку, чтобы открыть её, ещё раз — чтобы повысить уровень</div>
+<div class=row style="margin-bottom:14px">${L.names.map((n,i)=>`<span class=tag style="background:${L.col[i]}">${n}</span>`).join('')}</div>
+<div style="display:flex;align-items:flex-end;gap:5px;overflow-x:auto;padding-bottom:6px">${l.map((x,i)=>`<div onclick="sl('${q}',${i})" title="${esc(x.t||'')}" style="cursor:pointer;min-width:46px;height:${50+Math.min(i,40)*7}px;background:${L.col[x.st]};border-radius:12px 12px 4px 4px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:6px 2px;font-weight:700;color:${x.st===mx?'#fff':'#4a3b33'};${i===si?'outline:3px solid #8a6a52':''}"><span>${x.st===mx?'⭐':''}</span><span>${esc(x.n)}</span><small style="font-weight:600;font-size:10px;min-height:12px">${x.att&&x.att.length?'×'+x.att.length:''}</small></div>`).join('')}</div></div>
+${s?`<div class=card><b>${k==='prof'?'День '+esc(s.n):'Задание №'+esc(s.n)+(s.pts?' · первичных баллов: '+s.pts:'')}</b>
+<div class=row style="margin:10px 0"><input type=text value="${esc(s.t||'')}" placeholder="${k==='prof'?'Задание дня':'Тема'}" onchange="sf('${q}',${si},'t',this.value)"></div>
+<div class=tabs>${L.names.map((n,j)=>`<button class="${s.st===j?'on':''}" onclick="ss('${q}',${si},${j})">${n}</button>`).join('')}</div>
+<div class=row style="margin-bottom:10px"><label class=lb>начать с <input type=date value="${s.from||''}" onchange="sf('${q}',${si},'from',this.value)"></label><label class=lb>дедлайн до <input type=date value="${s.date||''}" onchange="sf('${q}',${si},'date',this.value)"></label>${k==='prof'?'':`<label class=lb>решено верно <input type=number min=0 style="width:90px" value="${s.ok}" onchange="sf('${q}',${si},'ok',this.value)"></label><label class=lb>ошибки <input type=number min=0 style="width:90px" value="${s.err}" onchange="sf('${q}',${si},'err',this.value)"></label>`}</div>
+${k==='prof'?attHtml(q,si,s):''}
+<textarea placeholder="Заметки: что не получилось, какие формулы повторить…" oninput="sn('${q}',${si},this.value)">${esc(s.note||'')}</textarea></div>`:''}
+<div class=row><button class=x onclick="als('${q}')">＋ ступенька</button><button class=x onclick="rls('${q}')">− убрать последнюю</button></div>`}
+const Z1='Занятие',Z='Занятие №',DZ='Домашняя работа';
+const KB=[['Равномерное кодирование информации','Задание 11',[Z1,DZ],1],['Кодирование информации','Задание 4',[Z1,DZ],1],['Кодирование графики и звука','Задание 7',[Z1,DZ],1],
+['Комбинаторика','Задание 8',[Z+'1',Z+'2',DZ,Z+'3']],['Системы счисления','Задание 14',[Z1,DZ]],['Алгебра логики. Таблица истинности','Задание 2',[Z+'1',DZ,Z+'2']],
+['Исследование логических выражений','Задание 15',[Z+'1',Z+'2',Z+'3',DZ]],['Графы. Матрица смежности','Задание 1',[Z+'1',DZ,Z+'2']],['Поиск в тексте','Задание 10',[Z1,DZ]],
+['IP адреса. Маска сети','Задание 13',[Z1,DZ]],['Электронные таблицы. Условный оператор','Задание 9',[Z+'1',DZ,Z+'2',DZ,Z+'3']],['Базы данных','Задание 3',[Z1,DZ]],
+['Электронные таблицы. Динамический подсчёт','Задание 18',[Z1,DZ]],['Параллельные процессы','Задание 22',[Z+'1',DZ,Z+'2',DZ]],['Циклические алгоритмы для Исполнителя','Задание 6',[Z1,DZ]],
+['Исполнители','Задание 12',[Z1,DZ]],['Анализ числовых алгоритмов','Задание 5',[Z1,DZ]],['Рекурсия','Задание 16',[Z+'1',DZ,Z+'2',DZ]],
+['Рекурсивный перебор траекторий (число программ)','Задание 23',[Z+'1',DZ,Z+'2',DZ]],['Теория игр (аналитическое решение)','Задание 19-21',[Z1,DZ]],
+['Теория игр (программное решение)','Задание 19-21',['Обзор решений',Z+'1',Z+'2',DZ]],['Линейная обработка целочисленных данных','Задание 17',[Z1,DZ]],
+['Поиск делителей. Маска числа','Задание 25',[Z+'1',DZ,Z+'2',DZ]],['Кластеризация данных','Задание 27',[Z+'1',Z+'2',Z+'3',DZ]],
+['Поиск максимальной подстроки','Задание 24',[Z+'1',Z+'2',DZ,'Разбиение строки','Динамический подсчёт','Два указателя']],
+['Сортировка данных (в таблицах)','Задание 26',[Z+'1',Z+'2',DZ]],['Сортировка данных (в программе)','Задание 26',[Z+'1',Z+'2',Z+'3',DZ]]];
+let kHide=false;
+const isD=i=>i.k==='d'?i.v>=100:!!i.v;
+function getK(){if(!S.kmp3){S.kmp3=KB.map((x,i)=>({id:id(),t:(i+1)+'. '+x[0],z:x[1],dl:'',from:'',items:x[2].map(t=>({t,k:t===DZ?'d':'z',v:x[3]&&t===DZ?100:0}))}));save()}return S.kmp3}
+function kall(b){const all=b.items.every(isD);b.items.forEach(i=>i.v=all?0:(i.k==='d'?100:1))}
+function kz(bi,j){const it=getK().find(b=>b.id==bi).items[j];it.v=it.k==='d'?(it.v>=100?0:100):(it.v?0:1);save();render()}
+function kp(bi,j,v){getK().find(b=>b.id==bi).items[j].v=Math.max(0,Math.min(100,+v||0));save();render()}
+function kdl(bi,f,v){getK().find(b=>b.id==bi)[f]=v;save();render()}
+function kai(bi){const t=prompt('Название пункта (например, Занятие №4):');if(t&&t.trim()){getK().find(b=>b.id==bi).items.push({t:t.trim(),k:/домашн/i.test(t)?'d':'z',v:0});save();render()}}
+function kdi(bi,j){if(confirm('Убрать пункт?')){getK().find(b=>b.id==bi).items.splice(j,1);save();render()}}
+function kh(){kHide=!kHide;render()}
+function vref(i){const p=String(i).split('~');if(p[0]==='L'){const o=getLad(p[1])[+p[2]];return o?{o,dk:'date',L:1,key:p[1]}:null}if(p[0]==='K'){const o=getK().find(x=>String(x.id)===p[1]);return o?{o,dk:'dl',K:1}:null}return null}
+function vts(){const r=[];Object.keys(S.lad2).forEach(key=>{const k=kind(key);if(!k)return;const mx=LV[k].col.length-1;S.lad2[key].forEach((s,i)=>{if(s.date||s.from)r.push({id:'L~'+key+'~'+i,text:(k==='prof'?'День '+s.n:'№'+s.n)+(s.t?' · '+s.t:''),date:s.date||'',from:s.from||'',area:key,done:s.st===mx,virtual:1})})});if(S.kmp3)S.kmp3.forEach(b=>{if(b.dl||b.from)r.push({id:'K~'+b.id,text:'КомпЕГЭ · '+b.t+' ('+b.z+')',date:b.dl||'',from:b.from||'',area:'ege:Информатика',done:b.items.every(isD),virtual:1})});return r}
+function allT(){return [...S.tasks,...vts()]}
+function kmpHtml(){const l=getK(),tot=l.reduce((a,b)=>a+b.items.length,0),dn=l.reduce((a,b)=>a+b.items.filter(isD).length,0),pc=tot?Math.round(dn/tot*100):0;
+const card=b=>{const d=b.items.filter(isD).length;return `<div class=card><div class=row style="align-items:center;margin-bottom:6px"><b style="flex:1;min-width:200px">${esc(b.t)}</b><span class=tag>${esc(b.z)}</span><span class=tag>${d}/${b.items.length}</span><label class=lb>с <input type=date class=dt value="${b.from||''}" onchange="kdl(${b.id},'from',this.value)"></label><label class=lb>дедлайн <input type=date class=dt value="${b.dl||''}" onchange="kdl(${b.id},'dl',this.value)"></label></div>${b.items.map((it,j)=>`<div class="task ${isD(it)?'done':''}"><input type=checkbox ${isD(it)?'checked':''} onchange="kz(${b.id},${j})"><span class=t>${esc(it.t)}</span>${it.k==='d'?`<label class=lb><input type=number min=0 max=100 class=dt style="width:70px" value="${it.v}" onchange="kp(${b.id},${j},this.value)">%</label>`:''}<button class=x onclick="kdi(${b.id},${j})">×</button></div>`).join('')}<button class=x onclick="kai(${b.id})">＋ пункт</button></div>`};
+return `<div class=card><b>Открытый курс КомпЕГЭ · пройдено ${pc}%</b> <span class=tag>${dn} из ${tot}</span><div style="height:10px;background:#eadfce;border-radius:6px;margin:8px 0"><div style="height:10px;width:${pc}%;background:#b9a7e0;border-radius:6px"></div></div><div class=row><button class=btn onclick="kh()">${kHide?'Показать все темы':'Скрыть пройденные'}</button></div><div class=sub style="margin:8px 0 0">темы в том же порядке, что на курсе. У каждой темы можно поставить дедлайн: он попадёт в «Все дела» и календарь</div></div>
+${l.filter(b=>!(kHide&&b.items.every(isD))).map(card).join('')}`}
 function render(){
 document.getElementById('nav').innerHTML='<h1>Мой уголок ☕</h1>'+pages.map(p=>{
 let b=`<button class="${view==p[0]&&p[0]!=='ege'?'on':''}" onclick="go('${p[0]}')">${p[1]}</button>`;
 if(p[0]==='ege')b+=S.subj.ege.map((n,i)=>`<button class="sb ${view==='ege'&&sec.ege===n?'on':''}" onclick="view='ege';sec.ege=S.subj.ege[${i}];tab='tasks';render()">${esc(n)}</button>`).join('')+'<button class="sb add" onclick="as(\'ege\')">＋ предмет</button>';
 return b}).join('');
 const m=document.getElementById('main');
-if(view==='today'){const l=sorted(S.tasks.filter(onT));const ev=S.events.filter(e=>e.date===TODAY);
-const rest=sorted(S.tasks.filter(t=>!t.done&&!onT(t)));
+if(view==='today'){const l=sorted(allT().filter(onT));const ev=S.events.filter(e=>e.date===TODAY);
+const rest=sorted(allT().filter(t=>!t.done&&!onT(t)));
 m.innerHTML=`<h2>Сегодня</h2><div class=sub>${D.toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'})}</div><div class=row style="margin-bottom:16px"><button class=btn onclick="pick=!pick;render()">${pick?'Закрыть список':'＋ Выбрать дело на сегодня'}</button></div>
-${pick?`<div class=card><b>Все дела — нажми, чтобы взять на сегодня</b>${rest.map(t=>`<div class=task><span class=t>${esc(t.text)}</span>${areaName(t.area)?`<span class=tag>${esc(areaName(t.area))}</span>`:''}${t.date?`<span class=tag>${t.date.slice(8)}.${t.date.slice(5,7)}</span>`:''}<button class=btn onclick="pk(${t.id})">На сегодня</button></div>`).join('')||'<div style="padding-top:8px">Все дела уже на сегодня или выполнены 🌿</div>'}</div>`:''}
+${pick?`<div class=card><b>Все дела — нажми, чтобы взять на сегодня</b>${rest.map(t=>`<div class=task><span class=t>${esc(t.text)}</span>${areaName(t.area)?`<span class=tag>${esc(areaName(t.area))}</span>`:''}${t.date?`<span class=tag>${t.date.slice(8)}.${t.date.slice(5,7)}</span>`:''}<button class=btn onclick="pk('${t.id}')">На сегодня</button></div>`).join('')||'<div style="padding-top:8px">Все дела уже на сегодня или выполнены 🌿</div>'}</div>`:''}
 <div class=card>${l.map(taskHtml).join('')||'Пока пусто — можно выдохнуть 🌿'}</div>${ev.length?`<div class=card><b>События:</b> ${ev.map(e=>esc(e.text)).join(', ')}</div>`:''}`}
-else if(view==='all'){const l=sorted([...S.tasks]);
-m.innerHTML=`<h2>Все дела</h2><div class=sub>Всё с дедлайнами, по порядку</div>${addForm('general')}<div class=card>${l.map(taskHtml).join('')||'Пусто'}</div>`}
+else if(view==='all'){const F=[['all','Все'],['general','Общее'],['personal','Личное'],['lyc','Лицей'],['ege','ЕГЭ']],l=sorted(allT().filter(t=>fcat==='all'||t.area===fcat||t.area.startsWith(fcat+':')));
+m.innerHTML=`<h2>Все дела</h2><div class=sub>Выбери категорию, и дело само попадёт в нужный раздел</div>${addForm('general',true,'',true)}<div class=tabs>${F.map(f=>`<button class="${fcat===f[0]?'on':''}" onclick="fcat='${f[0]}';render()">${f[1]}</button>`).join('')}</div><div class=card>${l.map(taskHtml).join('')||'Пусто'}</div>`}
+else if(view==='personal'){const l=sorted(allT().filter(t=>t.area==='personal'));
+m.innerHTML=`<h2>Личное</h2><div class=sub>Только твоё, без учёбы 🌿</div>${addForm('personal')}<div class=card>${l.map(taskHtml).join('')||'Пока пусто'}</div>`}
 else if(view==='lyc'||view==='ege'){const L=S.subj[view],title=view==='lyc'?'Лицей':'Подготовка к ЕГЭ';
 if(!sec[view])sec[view]=L[0];const s=sec[view],key=view+':'+s;
 m.innerHTML=`<h2>${view==='ege'?s:title}</h2><div class=sub>${view==='ege'?'ЕГЭ · отдельная страница предмета':'Каждый предмет отдельно'}</div>${view==='lyc'?`<div class=tabs>${L.map((n,i)=>`<button class="${n===s?'on':''}" onclick="sec['lyc']=S.subj['lyc'][${i}];render()">${esc(n)}</button>`).join('')}<button onclick="as('lyc')">＋ предмет</button></div>`:''}
-${subTabs(view)}
+${subTabs(view,key)}
 ${body(view,key)}
 <button class=x onclick="rn('${view}')">✎ переименовать</button> <button class=x onclick="rs('${view}')">убрать предмет «${esc(s)}»</button>`}
 else if(view==='cal'){const y=cm.getFullYear(),mo=cm.getMonth(),first=(new Date(y,mo,1).getDay()+6)%7,n=new Date(y,mo+1,0).getDate();
 let c=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(d=>`<div class=h>${d}</div>`).join('')+'<div style="visibility:hidden"></div>'.repeat(first);
-for(let d=1;d<=n;d++){const ds=iso(new Date(y,mo,d));c+=`<div class="${ds===TODAY?'td':''}" onclick="ae('${ds}')">${d}${S.events.filter(e=>e.date===ds).map(e=>`<span class=ev onclick="ee(${e.id},event)">${esc(e.text)}</span>`).join('')}${S.tasks.filter(t=>t.date===ds&&!t.done).length?'<span class=ev style="background:#f0e2cf">• дедлайн</span>':''}</div>`}
+for(let d=1;d<=n;d++){const ds=iso(new Date(y,mo,d));c+=`<div class="${ds===TODAY?'td':''}" onclick="ae('${ds}')">${d}${S.events.filter(e=>e.date===ds).map(e=>`<span class=ev onclick="ee(${e.id},event)">${esc(e.text)}</span>`).join('')}${allT().filter(t=>t.date===ds&&!t.done).length?'<span class=ev style="background:#f0e2cf">• дедлайн</span>':''}</div>`}
 m.innerHTML=`<h2>Календарь</h2><div class=sub>Нажми на день, чтобы добавить событие, на событие — чтобы изменить</div><div class="row" style="margin-bottom:12px"><button class=btn onclick="cm=new Date(${y},${mo-1},1);render()">‹</button><b style="padding:10px">${cm.toLocaleDateString('ru-RU',{month:'long',year:'numeric'})}</b><button class=btn onclick="cm=new Date(${y},${mo+1},1);render()">›</button></div><div class=cal>${c}</div>`}
 else{m.innerHTML=`<h2>Заметки</h2><div class=sub>Всё, что не вошло никуда</div><div class=card><textarea oninput="S.notes.free=this.value;save()">${esc(S.notes.free||'')}</textarea></div>`}}
 function as(v){const n=prompt('Название предмета?');if(n){S.subj[v].push(n);sec[v]=n;save();render()}}
