@@ -66,7 +66,7 @@ const TODAY=iso(D);
 let S=JSON.parse(localStorage.getItem('uyut')||'null')||{tasks:[],events:[],subj:{lyc:['Алгебра','Геометрия','Русский','Английский','Экономика','Информатика'],ege:['Профмат','Русский','Информатика']},v:2,notes:{}};
 let fcat='all',pick=false,view='today',sec={lyc:null,ege:null},tab='tasks',cm=new Date(D.getFullYear(),D.getMonth(),1);
 if(S.v!==2){S.subj={lyc:['Алгебра','Геометрия','Русский','Английский','Экономика','Информатика'],ege:['Профмат','Русский','Информатика']};S.v=2;S.tasks.forEach(t=>{if(/^(lyc|ege):/.test(t.area))t.area='general'});localStorage.setItem('uyut',JSON.stringify(S))}
-const save=()=>localStorage.setItem('uyut',JSON.stringify(S));
+const save=()=>{localStorage.setItem('uyut',JSON.stringify(S));if(window.cloudPush)window.cloudPush()};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const id=()=>Date.now()+Math.random();
 const P=(d)=>`<svg class="ic" viewBox="0 0 24 24">${d}</svg>`;
@@ -225,4 +225,45 @@ function seedNotion(){if(S.seed1)return;const have=new Set(S.tasks.map(t=>t.text
 seedNotion();
 document.body.insertAdjacentHTML('beforeend',`<div id=deco>${sprigArt()}</div>`);
 render();
-</script></body></html>
+</script>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {getFirestore,doc,onSnapshot,setDoc} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+const app=initializeApp({apiKey:"AIzaSyBn3eYvIsBxGg5mEHrC6flx7qRBtbXrW58",authDomain:"planner-1aedc.firebaseapp.com",projectId:"planner-1aedc",storageBucket:"planner-1aedc.firebasestorage.app",messagingSenderId:"24904789398",appId:"1:24904789398:web:05c6cf42629a8a8a7141b7"});
+const auth=getAuth(app),db=getFirestore(app);
+const box=document.createElement('div');
+box.style.cssText='position:fixed;left:12px;bottom:12px;z-index:9999;display:flex;gap:8px;align-items:center;background:#fff;border:1.5px solid #d9c8f0;border-radius:999px;padding:7px 14px;font:600 13px Nunito,sans-serif;color:#5b4a85;box-shadow:0 4px 14px rgba(120,90,180,.18);cursor:pointer;max-width:calc(100vw - 24px)';
+document.body.appendChild(box);
+let user=null,ref=null,unsub=null,timer=null,applying=false,lastJson='';
+const setBox=t=>{box.textContent=t};
+setBox('☁ Войти через Google');
+box.onclick=async()=>{
+ if(user){if(confirm('Выйти из аккаунта? Дела останутся на этом устройстве и в облаке.'))signOut(auth);return}
+ const p=new GoogleAuthProvider();
+ try{await signInWithPopup(auth,p)}catch(e){if(e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request'){try{await signInWithRedirect(auth,p)}catch(e2){alert('Не удалось войти: '+e2.message)}}}
+};
+const byId=(a,b)=>{const m=new Map();(a||[]).forEach(x=>m.set(x.id,x));(b||[]).forEach(x=>{if(!m.has(x.id))m.set(x.id,x)});return[...m.values()]};
+const applyRemote=r=>{applying=true;try{S=r;localStorage.setItem('uyut',JSON.stringify(S));render()}finally{applying=false}};
+window.cloudPush=()=>{if(!ref||applying)return;clearTimeout(timer);timer=setTimeout(async()=>{const j=JSON.stringify(S);lastJson=j;try{await setDoc(ref,{json:j,updated:Date.now()});setBox('☁ '+(user.email||'синхронизировано')+' ✓')}catch(e){setBox('☁ нет связи, сохраню позже')}},700)};
+onAuthStateChanged(auth,u=>{
+ if(unsub){unsub();unsub=null}
+ user=u;ref=null;
+ if(!u){window.cloudPush=()=>{};setBox('☁ Войти через Google');return}
+ ref=doc(db,'users',u.uid,'data','main');
+ window.cloudPush=()=>{if(!ref||applying)return;clearTimeout(timer);timer=setTimeout(async()=>{const j=JSON.stringify(S);lastJson=j;try{await setDoc(ref,{json:j,updated:Date.now()});setBox('☁ '+(u.email||'')+' ✓')}catch(e){setBox('☁ нет связи, сохраню позже')}},700)};
+ setBox('☁ '+(u.email||'вход выполнен')+' …');
+ let first=true;
+ unsub=onSnapshot(ref,snap=>{
+  if(first){first=false;
+   if(!snap.exists()){localStorage.setItem('uyut_linked_'+u.uid,'1');lastJson=JSON.stringify(S);setDoc(ref,{json:lastJson,updated:Date.now()}).then(()=>setBox('☁ '+(u.email||'')+' ✓'));return}
+   let r;try{r=JSON.parse(snap.data().json)}catch(e){return}
+   if(!localStorage.getItem('uyut_linked_'+u.uid)){r.tasks=byId(r.tasks,S.tasks);r.events=byId(r.events,S.events);localStorage.setItem('uyut_linked_'+u.uid,'1');applyRemote(r);window.cloudPush();return}
+   lastJson=snap.data().json;applyRemote(r);setBox('☁ '+(u.email||'')+' ✓');return}
+  if(snap.metadata.hasPendingWrites||!snap.exists())return;
+  const j=snap.data().json;if(j===lastJson)return;lastJson=j;
+  try{applyRemote(JSON.parse(j));setBox('☁ '+(u.email||'')+' ✓')}catch(e){}
+ },e=>setBox('☁ ошибка доступа: '+e.code));
+});
+</script>
+</body></html>
