@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Мой уголок</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;800&family=Playfair+Display:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f6f0e8;--card:#fffaf3;--lav:#b9a7e0;--lav2:#e6defa;--coffee:#8a6a52;--text:#4a3b33;--soft:#d9c9b6}
+*{box-sizing:border-box}
+body{margin:0;font-family:Nunito,sans-serif;background:var(--bg);color:var(--text);display:flex;min-height:100vh}
+nav{width:230px;padding:24px 16px;background:var(--lav2);display:flex;flex-direction:column;gap:6px;position:sticky;top:0;height:100vh}
+nav h1{font-family:'Playfair Display',serif;font-size:24px;margin:0 8px 18px;color:var(--coffee)}
+nav button{border:0;background:none;text-align:left;padding:11px 14px;border-radius:14px;font:600 16px Nunito;color:var(--text);cursor:pointer}
+nav button.sb{margin-left:22px;padding:7px 12px;font-size:14px;font-weight:600;opacity:.9}nav button.add{opacity:.6}nav button:hover{background:#ffffff80}nav button.on{background:var(--lav);color:#fff}
+main{flex:1;padding:32px;max-width:860px}
+h2{font-family:'Playfair Display',serif;font-size:30px;margin:0 0 6px;color:var(--coffee)}
+.sub{color:#9a8878;margin-bottom:20px}
+.card{background:var(--card);border-radius:20px;padding:18px;margin-bottom:16px;box-shadow:0 4px 14px #8a6a521a}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+input,select,textarea{font:inherit;padding:10px 12px;border:1.5px solid var(--soft);border-radius:12px;background:#fff;color:var(--text)}
+input[type=text]{flex:1;min-width:140px}textarea{width:100%;min-height:140px;resize:vertical}
+.btn{background:var(--lav);color:#fff;border:0;border-radius:12px;padding:10px 16px;font:700 15px Nunito;cursor:pointer}
+.task{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid #eadfce}
+.task:last-child{border:0}.task.done span.t{text-decoration:line-through;opacity:.45}
+.task span.t{flex:1}.tag{font-size:12px;background:var(--lav2);border-radius:10px;padding:2px 9px}
+.lb{font-size:12px;color:#9a8878;display:flex;align-items:center;gap:4px}.dt{padding:4px 8px;font-size:12px;border-radius:10px}.t[contenteditable]:focus{outline:2px solid var(--lav);border-radius:6px;padding:0 4px}.late{background:#f6d5d5}.x{background:none;border:0;color:#bba;cursor:pointer;font-size:18px}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--lav)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.tabs button{border:1.5px solid var(--lav);background:none;color:var(--coffee);border-radius:20px;padding:7px 15px;font:700 14px Nunito;cursor:pointer}
+.tabs button.on{background:var(--lav);color:#fff}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.cal div{min-height:64px;background:#fff;border-radius:12px;padding:6px;font-size:12px;cursor:pointer}
+.cal .h{min-height:0;background:none;text-align:center;font-weight:800;cursor:default}
+.cal .td{outline:2px solid var(--lav)}.cal .ev{background:var(--lav2);border-radius:6px;padding:1px 5px;margin-top:3px;display:block}
+@media(max-width:700px){body{flex-direction:column}nav{width:100%;height:auto;position:static;flex-direction:row;overflow-x:auto;padding:10px}nav h1{display:none}nav button{white-space:nowrap}main{padding:18px}}
+</style></head><body>
+<nav id="nav"></nav><main id="main"></main>
+<script>
+const D=new Date(),iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const TODAY=iso(D);
+let S=JSON.parse(localStorage.getItem('uyut')||'null')||{tasks:[],events:[],subj:{lyc:['Алгебра','Геометрия','Русский','Английский','Экономика','Информатика'],ege:['Профмат','Русский','Информатика']},v:2,notes:{}};
+let pick=false,view='today',sec={lyc:null,ege:null},tab='tasks',cm=new Date(D.getFullYear(),D.getMonth(),1);
+if(S.v!==2){S.subj={lyc:['Алгебра','Геометрия','Русский','Английский','Экономика','Информатика'],ege:['Профмат','Русский','Информатика']};S.v=2;S.tasks.forEach(t=>{if(/^(lyc|ege):/.test(t.area))t.area='general'});localStorage.setItem('uyut',JSON.stringify(S))}
+const save=()=>localStorage.setItem('uyut',JSON.stringify(S));
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const id=()=>Date.now()+Math.random();
+const pages=[['today','🌷 Сегодня'],['all','📋 Все дела'],['lyc','🎓 Лицей'],['ege','📚 ЕГЭ'],['cal','🗓 Календарь'],['notes','✏️ Заметки']];
+function areaName(a){return a==='general'?'':a.startsWith('lyc:')?'Лицей · '+a.slice(4):'ЕГЭ · '+a.slice(4)}
+function taskHtml(t){const late=t.date&&t.date<TODAY&&!t.done;
+return `<div class="task ${t.done?'done':''}"><input type=checkbox ${t.done?'checked':''} onchange="tg(${t.id})"><span class=t contenteditable=true onblur="et(${t.id},this.innerText)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}">${esc(t.text)}</span>${areaName(t.area)?`<span class=tag>${esc(areaName(t.area))}</span>`:''}<label class=lb>с <input type=date value="${t.from||''}" class=dt onchange="ef(${t.id},this.value)"></label><label class=lb>до <input type=date value="${t.date||''}" class="dt ${late?'late':''}" onchange="ed(${t.id},this.value)"></label><button class=x onclick="dl(${t.id})">×</button></div>`}
+function addForm(area,withDate=true,defDate=''){return `<div class="card row"><input type=text id=nt placeholder="Новое дело…" onkeydown="if(event.key==='Enter')ad('${area}')">${withDate?`<label class=lb>с <input type=date id=nf></label><label class=lb>до (дедлайн) <input type=date id=nd value="${defDate}"></label>`:''}<button class=btn onclick="ad('${area}')">Добавить</button></div>`}
+function go(v){view=v;tab='tasks';pick=false;if(v==='ege')sec.ege=sec.ege||S.subj.ege[0];render()}
+function pk(i){const t=S.tasks.find(t=>t.id==i);t.from=TODAY;if(!t.date)t.date=TODAY;save();render()}
+function et(i,v){v=v.trim();const t=S.tasks.find(t=>t.id==i);if(v&&t.text!==v){t.text=v;save()}render()}
+function ef(i,v){S.tasks.find(t=>t.id==i).from=v;save();render()}
+function onT(t){return (t.date&&t.date<=TODAY)||(t.from&&t.from<=TODAY&&(!t.date||t.date>=TODAY))}
+function ed(i,v){S.tasks.find(t=>t.id==i).date=v;save();render()}
+function ee(i,e){e.stopPropagation();const x=S.events.find(x=>x.id==i);const n=prompt('Изменить событие (оставь пустым, чтобы удалить):',x.text);if(n===null)return;if(n.trim())x.text=n.trim();else S.events=S.events.filter(x=>x.id!=i);save();render()}
+function rn(v){const o=sec[v];let n=prompt('Новое название предмета:',o);if(!n||!n.trim())return;n=n.trim();if(n===o)return;const L=S.subj[v];L[L.indexOf(o)]=n;S.tasks.forEach(t=>{if(t.area===v+':'+o)t.area=v+':'+n});if(S.notes[v+':'+o]!==undefined){S.notes[v+':'+n]=S.notes[v+':'+o];delete S.notes[v+':'+o]}sec[v]=n;save();render()}
+function tg(i){const t=S.tasks.find(t=>t.id==i);t.done=!t.done;save();render()}
+function dl(i){S.tasks=S.tasks.filter(t=>t.id!=i);save();render()}
+function ad(area){const v=document.getElementById('nt').value.trim();if(!v)return;const d=document.getElementById('nd'),f=document.getElementById('nf');
+S.tasks.push({id:id(),text:v,from:f?f.value:'',date:d?d.value:'',area,done:false});save();render()}
+function sorted(a){return a.sort((x,y)=>(x.done-y.done)||((x.date||'9')>(y.date||'9')?1:-1))}
+function render(){
+document.getElementById('nav').innerHTML='<h1>Мой уголок ☕</h1>'+pages.map(p=>{
+let b=`<button class="${view==p[0]&&p[0]!=='ege'?'on':''}" onclick="go('${p[0]}')">${p[1]}</button>`;
+if(p[0]==='ege')b+=S.subj.ege.map((n,i)=>`<button class="sb ${view==='ege'&&sec.ege===n?'on':''}" onclick="view='ege';sec.ege=S.subj.ege[${i}];tab='tasks';render()">${esc(n)}</button>`).join('')+'<button class="sb add" onclick="as(\'ege\')">＋ предмет</button>';
+return b}).join('');
+const m=document.getElementById('main');
+if(view==='today'){const l=sorted(S.tasks.filter(onT));const ev=S.events.filter(e=>e.date===TODAY);
+const rest=sorted(S.tasks.filter(t=>!t.done&&!onT(t)));
+m.innerHTML=`<h2>Сегодня</h2><div class=sub>${D.toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'})}</div><div class=row style="margin-bottom:16px"><button class=btn onclick="pick=!pick;render()">${pick?'Закрыть список':'＋ Выбрать дело на сегодня'}</button></div>
+${pick?`<div class=card><b>Все дела — нажми, чтобы взять на сегодня</b>${rest.map(t=>`<div class=task><span class=t>${esc(t.text)}</span>${areaName(t.area)?`<span class=tag>${esc(areaName(t.area))}</span>`:''}${t.date?`<span class=tag>${t.date.slice(8)}.${t.date.slice(5,7)}</span>`:''}<button class=btn onclick="pk(${t.id})">На сегодня</button></div>`).join('')||'<div style="padding-top:8px">Все дела уже на сегодня или выполнены 🌿</div>'}</div>`:''}
+<div class=card>${l.map(taskHtml).join('')||'Пока пусто — можно выдохнуть 🌿'}</div>${ev.length?`<div class=card><b>События:</b> ${ev.map(e=>esc(e.text)).join(', ')}</div>`:''}`}
+else if(view==='all'){const l=sorted([...S.tasks]);
+m.innerHTML=`<h2>Все дела</h2><div class=sub>Всё с дедлайнами, по порядку</div>${addForm('general')}<div class=card>${l.map(taskHtml).join('')||'Пусто'}</div>`}
+else if(view==='lyc'||view==='ege'){const L=S.subj[view],title=view==='lyc'?'Лицей':'Подготовка к ЕГЭ';
+if(!sec[view])sec[view]=L[0];const s=sec[view],key=view+':'+s;
+m.innerHTML=`<h2>${view==='ege'?s:title}</h2><div class=sub>${view==='ege'?'ЕГЭ · отдельная страница предмета':'Каждый предмет отдельно'}</div>${view==='lyc'?`<div class=tabs>${L.map((n,i)=>`<button class="${n===s?'on':''}" onclick="sec['lyc']=S.subj['lyc'][${i}];render()">${esc(n)}</button>`).join('')}<button onclick="as('lyc')">＋ предмет</button></div>`:''}
+<div class=tabs><button class="${tab==='tasks'?'on':''}" onclick="tab='tasks';render()">Задания</button><button class="${tab==='notes'?'on':''}" onclick="tab='notes';render()">Конспекты</button></div>
+${tab==='tasks'?addForm(key)+`<div class=card>${sorted(S.tasks.filter(t=>t.area===key)).map(taskHtml).join('')||'Пока нет заданий'}</div>`:`<div class=card><textarea oninput="S.notes['${esc(key)}']=this.value;save()" placeholder="Конспекты, формулы, ошибки…">${esc(S.notes[key]||'')}</textarea></div>`}
+<button class=x onclick="rn('${view}')">✎ переименовать</button> <button class=x onclick="rs('${view}')">убрать предмет «${esc(s)}»</button>`}
+else if(view==='cal'){const y=cm.getFullYear(),mo=cm.getMonth(),first=(new Date(y,mo,1).getDay()+6)%7,n=new Date(y,mo+1,0).getDate();
+let c=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(d=>`<div class=h>${d}</div>`).join('')+'<div style="visibility:hidden"></div>'.repeat(first);
+for(let d=1;d<=n;d++){const ds=iso(new Date(y,mo,d));c+=`<div class="${ds===TODAY?'td':''}" onclick="ae('${ds}')">${d}${S.events.filter(e=>e.date===ds).map(e=>`<span class=ev onclick="ee(${e.id},event)">${esc(e.text)}</span>`).join('')}${S.tasks.filter(t=>t.date===ds&&!t.done).length?'<span class=ev style="background:#f0e2cf">• дедлайн</span>':''}</div>`}
+m.innerHTML=`<h2>Календарь</h2><div class=sub>Нажми на день, чтобы добавить событие, на событие — чтобы изменить</div><div class="row" style="margin-bottom:12px"><button class=btn onclick="cm=new Date(${y},${mo-1},1);render()">‹</button><b style="padding:10px">${cm.toLocaleDateString('ru-RU',{month:'long',year:'numeric'})}</b><button class=btn onclick="cm=new Date(${y},${mo+1},1);render()">›</button></div><div class=cal>${c}</div>`}
+else{m.innerHTML=`<h2>Заметки</h2><div class=sub>Всё, что не вошло никуда</div><div class=card><textarea oninput="S.notes.free=this.value;save()">${esc(S.notes.free||'')}</textarea></div>`}}
+function as(v){const n=prompt('Название предмета?');if(n){S.subj[v].push(n);sec[v]=n;save();render()}}
+function rs(v){if(confirm('Убрать предмет из списка?')){S.subj[v]=S.subj[v].filter(n=>n!==sec[v]);sec[v]=null;save();render()}}
+function ae(d){const n=prompt('Событие на '+d+':');if(n){S.events.push({id:id(),text:n,date:d});save();render()}}
+render();
+</script></body></html>
